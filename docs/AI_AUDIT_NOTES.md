@@ -4,4 +4,12 @@ This log records real mistakes, failing tests, bugs, and corrections encountered
 
 ## Entries
 
-*(Entries will be appended as real issues occur and are diagnosed/fixed.)*
+1. **R03 False Positives on Protective OTP Advisories (Milestone 3)**
+   - **What happened:** On the held-out evaluation split (`seed=202`, Bank B), `test_tier1_generalizes_to_disjoint_heldout_bank_b` failed with R03 precision dropping to `0.529`.
+   - **Diagnosis:** `OTP_PIN_REQUEST_RE` matched `\\bplease\\b.{0,20}\\botp\\b` without requiring a request verb, and `OTP_PIN_NEGATION_RE` assumed the negation word (`never`) always preceded `otp`, so protective advisories like `"Please keep your OTP and PIN private; automated agents will never ask for them."` triggered a false positive.
+   - **Fix:** Removed the overly broad `please ... otp` match, required an explicit credential-request verb (`share/tell/dictate/provide/enter/...`), split turns into clauses before checking negation, and added protective-advisory negation (`keep ... private`). Re-ran tests and held-out R03 precision/recall passed >= 0.95.
+
+2. **R04 State Machine Fired After Opt-Out Was Already Honored (Milestone 3)**
+   - **What happened:** On held-out Bank B, R04 precision was `0.677` because compliant calls where the agent honored opt-out in turn `t+1` and delivered a closing summary in turn `t+2` triggered `"failed to conclude within 1 turn"`.
+   - **Diagnosis:** The R04 state machine did not track an `opt_out_honored` state transition once the agent acknowledged DNC, so any subsequent closing summary turn exceeded `k=1` unless it repeated DNC phrasing.
+   - **Fix:** Added explicit `opt_out_honored` state transition so post-acknowledgment closing turns do not trigger a timeout violation, while still flagging any renewed sales pitch (`is_pitch and not is_honor`).
