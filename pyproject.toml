@@ -47,6 +47,9 @@ src = ["src", "tests", "scripts"]
 select = ["E", "F", "I", "UP", "B", "SIM"]
 ignore = ["B008"]
 
+[tool.ruff.lint.per-file-ignores]
+"src/voice_audit/datagen/generator.py" = ["E501"]
+
 [tool.mypy]
 python_version = "3.10"
 strict = true
