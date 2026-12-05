@@ -18,3 +18,8 @@ This log records real mistakes, failing tests, bugs, and corrections encountered
    - **What happened:** `test_invariant_6_llm_failure_safety` and `test_ollama_judge_success_and_malformed_fallback` failed because the selected compliant call opened with `"Namaste, main Yubi ki automated AI assistant hoon aur yeh call quality ke liye record ho rahi hai."` and got flagged as `R01`.
    - **Diagnosis:** `normalize_text` converted `"ho rahi hai"` to `"is being"`, leaving `"record is being"`, while `RECORDING_DISCLOSURE_RE` only matched `recorded` or `recording` (and matching bare `record` would false-match `"checking the record"`).
    - **Fix:** Extended `RECORDING_DISCLOSURE_RE` with `record\\s+(?:is\\s+being|ho\\s+rahi|ki\\s+ja)` so Hinglish passive recording disclosures match without matching noun uses like `"the record"`.
+
+4. **SQLite Per-Row Commit Bottleneck Under 100k Scale Benchmark (Milestone 7)**
+   - **What happened:** The first 100,000-call benchmark stalled over 120 seconds on the SQLite `workers=1` pass.
+   - **Diagnosis:** `WorkerPool._process_one_batch` claimed 64 items in one transaction and vectorized Tier-2 ML across the batch, but then called `queue.ack(verdict)` 64 separate times in a loop—issuing 100,000 individual `BEGIN IMMEDIATE ... COMMIT` WAL transactions instead of batching the commit.
+   - **Fix:** Added `ack_batch` to `WorkQueue` and `complete_work_batch` to `SQLiteStore` so all verdicts and work-item updates for a claimed batch commit atomically in a single WAL transaction.

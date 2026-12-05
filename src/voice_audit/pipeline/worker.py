@@ -43,8 +43,7 @@ class WorkerPool:
             return 0
         raw_pairs = [(r.call_id, r.payload_json) for r in rows]
         verdicts = self.auditor.audit_batch_raw(raw_pairs)
-        for verdict in verdicts:
-            self.queue.ack(verdict)
+        self.queue.ack_batch(verdicts)
         return len(verdicts)
 
     def _worker_loop(self, worker_id: str, *, exit_when_empty: bool) -> None:

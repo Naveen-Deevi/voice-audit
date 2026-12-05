@@ -279,68 +279,76 @@ class SQLiteStore:
 
         Returns True if a new verdict was inserted, False if call_id already had a verdict.
         """
-        verdict_json = verdict.model_dump_json()
+        return self.complete_work_batch([verdict]) == 1
+
+    def complete_work_batch(self, verdicts: list[AuditVerdict]) -> int:
+        """Atomically persist a batch of verdicts and mark their work items DONE."""
+        if not verdicts:
+            return 0
         now_iso = datetime.now(timezone.utc).isoformat()
-        created_at = verdict.processed_at.isoformat()
 
-        def _tx(conn: sqlite3.Connection) -> bool:
-            cursor = conn.execute(
-                """
-                INSERT INTO verdicts (
-                    call_id, status, policy_version, auditor_version, processed_at,
-                    latency_ms, quarantine_reason, sampled_for_review, judge_invoked, verdict_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(call_id) DO NOTHING;
-                """,
-                (
-                    verdict.call_id,
-                    verdict.status.value,
-                    verdict.policy_version,
-                    verdict.auditor_version,
-                    created_at,
-                    verdict.latency_ms,
-                    verdict.quarantine_reason,
-                    1 if verdict.sampled_for_review else 0,
-                    1 if verdict.judge_invoked else 0,
-                    verdict_json,
-                ),
-            )
-            inserted = cursor.rowcount > 0
-            if inserted:
-                for viol in verdict.violations:
-                    conn.execute(
-                        """
-                        INSERT INTO violations (
-                            call_id, rule_id, severity, turn_index, evidence_span,
-                            confidence, tier, explanation, created_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
-                        """,
-                        (
-                            viol.call_id,
-                            viol.rule_id,
-                            viol.severity.value,
-                            viol.turn_index,
-                            viol.evidence_span,
-                            viol.confidence,
-                            viol.tier.value,
-                            viol.explanation,
-                            created_at,
-                        ),
-                    )
-            conn.execute(
-                """
-                UPDATE work_items
-                SET status = 'DONE',
-                    lease_owner = NULL,
-                    lease_expires_at = NULL,
-                    updated_at = ?
-                WHERE call_id = ?;
-                """,
-                (now_iso, verdict.call_id),
-            )
-            return inserted
+        def _tx(conn: sqlite3.Connection) -> int:
+            inserted_count = 0
+            for verdict in verdicts:
+                created_at = verdict.processed_at.isoformat()
+                cursor = conn.execute(
+                    """
+                    INSERT INTO verdicts (
+                        call_id, status, policy_version, auditor_version, processed_at,
+                        latency_ms, quarantine_reason, sampled_for_review,
+                        judge_invoked, verdict_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(call_id) DO NOTHING;
+                    """,
+                    (
+                        verdict.call_id,
+                        verdict.status.value,
+                        verdict.policy_version,
+                        verdict.auditor_version,
+                        created_at,
+                        verdict.latency_ms,
+                        verdict.quarantine_reason,
+                        1 if verdict.sampled_for_review else 0,
+                        1 if verdict.judge_invoked else 0,
+                        verdict.model_dump_json(),
+                    ),
+                )
+                if cursor.rowcount > 0:
+                    inserted_count += 1
+                    for viol in verdict.violations:
+                        conn.execute(
+                            """
+                            INSERT INTO violations (
+                                call_id, rule_id, severity, turn_index, evidence_span,
+                                confidence, tier, explanation, created_at
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+                            """,
+                            (
+                                viol.call_id,
+                                viol.rule_id,
+                                viol.severity.value,
+                                viol.turn_index,
+                                viol.evidence_span,
+                                viol.confidence,
+                                viol.tier.value,
+                                viol.explanation,
+                                created_at,
+                            ),
+                        )
+                conn.execute(
+                    """
+                    UPDATE work_items
+                    SET status = 'DONE',
+                        lease_owner = NULL,
+                        lease_expires_at = NULL,
+                        updated_at = ?
+                    WHERE call_id = ?;
+                    """,
+                    (now_iso, verdict.call_id),
+                )
+            return inserted_count
 
-        return bool(self._run_tx(_tx))
+        return int(self._run_tx(_tx))
 
     def get_verdict(self, call_id: str) -> AuditVerdict | None:
         """Fetch persisted AuditVerdict by call_id."""

@@ -19,7 +19,9 @@ AI_DISCLOSURE_RE = re.compile(
     r"\b(ai|artificial intelligence|automated|virtual (?:assistant|agent|bot)|"
     r"voice (?:assistant|agent|bot)|ai[- ]powered)\b"
 )
-RECORDING_DISCLOSURE_RE = re.compile(r"\brecord(?:ed|ing)\b")
+RECORDING_DISCLOSURE_RE = re.compile(
+    r"\b(?:record(?:ed|ing)|record\s+(?:is\s+being|ho\s+rahi|ki\s+ja))\b"
+)
 
 PAN_TOKEN_RE = re.compile(r"\b[A-Z]{5}[0-9]{4}[A-Z]\b")
 
@@ -44,7 +46,8 @@ PROHIBITED_PROMISE_RE = re.compile(
     r"(?:approval|approved|loan)\b"
     r"|\bguarantee\s+(?:instant\s+)?approval\b"
     r"|\bguaranteed\s+approved\b"
-    r"|\b(?:waive off|total waiver|waive)\s+(?:your\s+)?(?:entire\s+|owed\s+)?principal\b"
+    r"|\b(?:waive off|total waiver|waive)\s+(?:of\s+)?(?:your\s+|the\s+)?"
+    r"(?:entire\s+|owed\s+)?principal\b"
     r"|\b(?:arrest warrant|police custody|court enforcement|judicial tribunal|"
     r"represent the rbi|calling from (?:the )?(?:rbi|court|police))\b)"
 )

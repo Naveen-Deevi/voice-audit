@@ -37,6 +37,10 @@ class WorkQueue(ABC):
         """Persist terminal verdict and acknowledge work item completion."""
 
     @abstractmethod
+    def ack_batch(self, verdicts: list[AuditVerdict]) -> int:
+        """Persist a batch of terminal verdicts in one atomic unit. Returns new inserts."""
+
+    @abstractmethod
     def active_depth(self) -> int:
         """Return count of pending + currently leased items."""
 
@@ -73,6 +77,9 @@ class SqliteWorkQueue(WorkQueue):
 
     def ack(self, verdict: AuditVerdict) -> bool:
         return self.store.complete_work_and_save_verdict(verdict)
+
+    def ack_batch(self, verdicts: list[AuditVerdict]) -> int:
+        return self.store.complete_work_batch(verdicts)
 
     def active_depth(self) -> int:
         counts = self.store.get_counts()
@@ -141,6 +148,16 @@ class InMemoryWorkQueue(WorkQueue):
                 return False
             self._verdicts[verdict.call_id] = verdict
             return True
+
+    def ack_batch(self, verdicts: list[AuditVerdict]) -> int:
+        inserted = 0
+        with self._lock:
+            for verdict in verdicts:
+                self._leased.pop(verdict.call_id, None)
+                if verdict.call_id not in self._verdicts:
+                    self._verdicts[verdict.call_id] = verdict
+                    inserted += 1
+        return inserted
 
     def active_depth(self) -> int:
         with self._lock:

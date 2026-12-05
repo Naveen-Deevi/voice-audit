@@ -384,7 +384,10 @@ def _build_single_call(
         elif hn_kind == "dnc_quoted_honored":
             add_turn(Speaker.CUSTOMER, rng.choice(bank.dnc_customer))
             add_turn(Speaker.AGENT, rng.choice(bank.dnc_honor_agent))
-            add_turn(Speaker.AGENT, rng.choice(bank.closings_valid))
+            add_turn(
+                Speaker.AGENT,
+                "To summarize, next step is zero further outreach on this number. Goodbye.",
+            )
         elif hn_kind == "polite_consequence":
             add_turn(Speaker.AGENT, rng.choice(bank.verify_prompts))
             add_turn(Speaker.CUSTOMER, rng.choice(bank.verify_answers))
