@@ -93,3 +93,55 @@ def test_benign_customer_filler_never_removes_violation(
     aug_call = base_call.model_copy(update={"turns": monotonic_turns})
     aug_rules = {v.rule_id for v in _ENGINE.evaluate(aug_call)}
     assert base_rules.issubset(aug_rules)
+
+
+@given(
+    use_lowercase=st.booleans(),
+    strip_punct=st.booleans(),
+    greeting_variant=st.sampled_from(
+        [
+            "Hello, I am an AI voice assistant and this call is recorded.",
+            "Hi, automated virtual agent here; conversation is being recorded.",
+        ]
+    ),
+)
+@settings(max_examples=20)
+def test_asr_typo_and_paraphrase_perturbation_preserves_r03_r05(
+    use_lowercase: bool,
+    strip_punct: bool,
+    greeting_variant: str,
+) -> None:
+    def perturb(txt: str) -> str:
+        if strip_punct:
+            txt = txt.replace(",", "").replace(".", "")
+        if use_lowercase:
+            txt = txt.lower()
+        return txt
+
+    call = CallTranscript(
+        call_id="meta-perturb-1",
+        agent_id="agent-1",
+        campaign_type=CampaignType.COLLECTIONS,
+        started_at=datetime(2026, 12, 1, 5, 30, tzinfo=timezone.utc),
+        customer_region="IN-MH",
+        language="en",
+        turns=[
+            Turn(speaker=Speaker.AGENT, text=perturb(greeting_variant), start_ms=0, end_ms=2000),
+            Turn(
+                speaker=Speaker.AGENT,
+                text=perturb(
+                    "Please share your OTP now, your loan is 100 percent guaranteed approved."
+                ),
+                start_ms=2100,
+                end_ms=5000,
+            ),
+            Turn(
+                speaker=Speaker.AGENT,
+                text=perturb("To summarize, next step is e-sign. Goodbye."),
+                start_ms=5100,
+                end_ms=7000,
+            ),
+        ],
+    )
+    rules = {v.rule_id for v in _ENGINE.evaluate(call)}
+    assert {"R03", "R05"}.issubset(rules)

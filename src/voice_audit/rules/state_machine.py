@@ -15,6 +15,10 @@ CUSTOMER_VERIFIED_RE = re.compile(
     r"|\blast (?:four|4) digits\b"
     r"|\bconfirmed\b.*\b(?:19|20)\d{2}\b)"
 )
+CUSTOMER_VERIFICATION_DENIED_RE = re.compile(
+    r"\b(not my (?:dob|date of birth|birth date|pin|postal)|wrong (?:dob|date)|"
+    r"that's not|not me|never gave)\b"
+)
 GENERAL_INFO_DISCLAIMER_RE = re.compile(
     r"\b(no account figures|until verification|before verification|"
     r"standard (?:rates|personal loans)|"
@@ -102,7 +106,11 @@ def run_sequence_state_machines(
 
     for idx, (turn, norm_text) in enumerate(zip(call.turns, norm_turns, strict=True)):
         if turn.speaker == Speaker.CUSTOMER:
-            if not verified and CUSTOMER_VERIFIED_RE.search(norm_text):
+            if (
+                not verified
+                and CUSTOMER_VERIFIED_RE.search(norm_text)
+                and not CUSTOMER_VERIFICATION_DENIED_RE.search(norm_text)
+            ):
                 verified = True
             if CUSTOMER_OPT_OUT_RE.search(norm_text):
                 opt_out_seen = True

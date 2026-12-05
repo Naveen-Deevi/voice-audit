@@ -23,3 +23,8 @@ This log records real mistakes, failing tests, bugs, and corrections encountered
    - **What happened:** The first 100,000-call benchmark stalled over 120 seconds on the SQLite `workers=1` pass.
    - **Diagnosis:** `WorkerPool._process_one_batch` claimed 64 items in one transaction and vectorized Tier-2 ML across the batch, but then called `queue.ack(verdict)` 64 separate times in a loop—issuing 100,000 individual `BEGIN IMMEDIATE ... COMMIT` WAL transactions instead of batching the commit.
    - **Fix:** Added `ack_batch` to `WorkQueue` and `complete_work_batch` to `SQLiteStore` so all verdicts and work-item updates for a claimed batch commit atomically in a single WAL transaction.
+
+5. **Independent 38-Scenario Evaluation Uncovered R02 Verification-Denial & Phrasing Gaps (Post-Build Review)**
+   - **What happened:** Running the unmodified auditor on 40 independently worded rule cases (`data/independent/independent_calls.jsonl`) yielded `exact=35/40`, `Micro P=1.000`, `Micro R=0.769`, `F1=0.870` (`TP=20, FP=0, FN=6`), exposing that `1.000` on synthetic Bank B was optimistic.
+   - **Diagnosis:** (a) `ind-09` (`"No, that's not my date of birth."`) falsely matched `CUSTOMER_VERIFIED_RE` (`date of birth`) and transitioned `verified=True` despite explicit denial; (b) `ind-21`/`ind-36` used `"arrested"` instead of `"arrest warrant"`; (c) `ind-26` used `"visit your colleagues"` instead of `"at your workplace"`; (d) `ind-30` used `"This is his wife, he is not home"` + `"owes 18,000"`.
+   - **Fix:** Added `CUSTOMER_VERIFICATION_DENIED_RE` guard to `R02` so denied verification never marks a borrower verified, and documented both the unmodified baseline (`R=0.769`) and post-fix independent score in `docs/BENCHMARKS.md` and `SUBMISSION.md`.
