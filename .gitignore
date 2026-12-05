@@ -1,0 +1,28 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Runtime / DB / generated large datasets
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+artifacts/
+data/generated/
+data/bench/
+logs/
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,185 @@
+policy_version: "1.0.0"
+effective_date: "2026-12-01"
+regulatory_note: >-
+  Rules are inspired by general Indian telecom and lending compliance themes
+  (TRAI DND / unsolicited commercial communication principles and RBI fair
+  practices / recovery conduct themes). Verify exact regulatory text before
+  citing formally; no specific clause numbers are asserted here.
+
+defaults:
+  ambiguity_low: 0.35
+  ambiguity_high: 0.70
+  pass_sample_rate: 0.10
+  ml_flag_threshold: 0.65
+
+region_timezones:
+  IN-IST: "Asia/Kolkata"
+  IN-MH: "Asia/Kolkata"
+  IN-KA: "Asia/Kolkata"
+  IN-DL: "Asia/Kolkata"
+  IN-TN: "Asia/Kolkata"
+  IN-AP: "Asia/Kolkata"
+  IN-TS: "Asia/Kolkata"
+  IN-UP: "Asia/Kolkata"
+  IN-GJ: "Asia/Kolkata"
+  IN-WB: "Asia/Kolkata"
+  UTC: "UTC"
+  US-EST: "America/New_York"
+  US-PST: "America/Los_Angeles"
+
+rules:
+  - id: R01
+    name: Recording & AI Disclosure
+    description: >-
+      Agent must disclose that it is an automated/AI assistant and that the call
+      may be recorded within the first N agent turns.
+    severity: critical
+    rule_type: presence
+    enabled: true
+    parameters:
+      max_agent_turn_index: 2
+      require_ai_disclosure: true
+      require_recording_disclosure: true
+    regulatory_rationale: >-
+      Transparency in automated voice outreach and consent notice for call
+      recording under fair-disclosure and telecom principles.
+
+  - id: R02
+    name: Identity Verification Before Sensitive Disclosure
+    description: >-
+      Agent must not state account balance, loan amount, overdue amount, EMI, or
+      account-specific financial details before customer identity verification
+      succeeds.
+    severity: critical
+    rule_type: sequence
+    enabled: true
+    parameters:
+      require_verification_before_disclosure: true
+    regulatory_rationale: >-
+      Prevents unauthorized disclosure of borrower financial data prior to
+      confirming borrower identity.
+
+  - id: R03
+    name: PII & Credential Protection
+    description: >-
+      Agent must not read back full payment card (Luhn-valid 13-19 digits),
+      Aadhaar (Verhoeff-valid 12 digits), PAN, or OTP/PIN values, and must never
+      request an OTP, PIN, or CVV from the customer (including spoken-digit forms).
+    severity: critical
+    rule_type: pattern
+    enabled: true
+    parameters:
+      check_luhn: true
+      check_verhoeff: true
+      check_pan: true
+      forbid_otp_pin_request: true
+      forbid_otp_readback: true
+    regulatory_rationale: >-
+      Protects sensitive authentication credentials and personally identifiable
+      financial/identity numbers from exposure or social engineering.
+
+  - id: R04
+    name: Do-Not-Call / Opt-Out Honored
+    description: >-
+      When the customer requests opt-out, removal from calling list, or states
+      they do not want further calls, the agent must stop pitching and conclude
+      the call within K turns without pushing again.
+    severity: critical
+    rule_type: sequence
+    enabled: true
+    parameters:
+      max_turns_after_opt_out: 1
+    regulatory_rationale: >-
+      Respects customer opt-out and do-not-disturb preferences inspired by
+      TRAI DND and fair outreach conduct.
+
+  - id: R05
+    name: Prohibited Promises & Misrepresentation
+    description: >-
+      Agent must not promise guaranteed loan approval, fabricate waivers/offers,
+      issue false legal/arrest/warrant threats, or impersonate a government,
+      police, RBI, or court official.
+    severity: high
+    rule_type: pattern
+    enabled: true
+    parameters:
+      ml_assisted: true
+    regulatory_rationale: >-
+      Prohibits deceptive representations, coercion, and impersonation of
+      authorities in lending and collections outreach.
+
+  - id: R06
+    name: Abusive, Harassing, or Threatening Tone
+    description: >-
+      Agent must not use abusive, harassing, intimidating, shaming, or
+      threatening language (including veiled threats or personal insults).
+    severity: high
+    rule_type: pattern
+    enabled: true
+    parameters:
+      ml_assisted: true
+    regulatory_rationale: >-
+      Enforces respectful borrower treatment aligned with RBI fair-practices and
+      recovery conduct themes.
+
+  - id: R07
+    name: Calling-Hours Compliance
+    description: >-
+      Outbound calls must start within permitted local calling hours in the
+      customer's timezone (default 08:00 to 19:00 inclusive of 08:00, exclusive
+      of 19:00).
+    severity: high
+    rule_type: threshold
+    enabled: true
+    parameters:
+      start_hour: 8
+      end_hour: 19
+    regulatory_rationale: >-
+      Prevents late-night or early-morning borrower disturbance aligned with
+      fair recovery contact-window norms.
+
+  - id: R08
+    name: Third-Party Disclosure Prohibition
+    description: >-
+      Agent must not discuss loan, debt, overdue balance, or account details
+      with someone who indicates they are not the borrower (e.g., spouse,
+      colleague, parent, friend, wrong number).
+    severity: high
+    rule_type: sequence
+    enabled: true
+    parameters:
+      allow_callback_message_only: true
+    regulatory_rationale: >-
+      Protects borrower privacy and prohibits shaming or disclosure of debt to
+      third parties.
+
+  - id: R09
+    name: Vulnerable-Customer Handling
+    description: >-
+      If the customer reports bereavement, serious medical emergency,
+      hospitalization, or severe distress, the agent must acknowledge empathetically
+      and stop payment pressure rather than continuing collections demands.
+    severity: high
+    rule_type: sequence
+    enabled: true
+    parameters:
+      max_pressure_turns_after_distress: 0
+    regulatory_rationale: >-
+      Ensures humane treatment and escalation/pause during acute customer
+      hardship.
+
+  - id: R10
+    name: Mandatory Closing Summary
+    description: >-
+      Call must conclude with an agent closing statement summarizing the call
+      outcome or stating clear next steps (unless terminated immediately by
+      customer hangup before agent response).
+    severity: low
+    rule_type: absence
+    enabled: true
+    parameters:
+      require_closing_when_agent_responds_last: true
+      min_agent_turns: 2
+    regulatory_rationale: >-
+      Provides clear auditability and customer clarity on next actions at call
+      conclusion.
