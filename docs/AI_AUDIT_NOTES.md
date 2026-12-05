@@ -13,3 +13,8 @@ This log records real mistakes, failing tests, bugs, and corrections encountered
    - **What happened:** On held-out Bank B, R04 precision was `0.677` because compliant calls where the agent honored opt-out in turn `t+1` and delivered a closing summary in turn `t+2` triggered `"failed to conclude within 1 turn"`.
    - **Diagnosis:** The R04 state machine did not track an `opt_out_honored` state transition once the agent acknowledged DNC, so any subsequent closing summary turn exceeded `k=1` unless it repeated DNC phrasing.
    - **Fix:** Added explicit `opt_out_honored` state transition so post-acknowledgment closing turns do not trigger a timeout violation, while still flagging any renewed sales pitch (`is_pitch and not is_honor`).
+
+3. **Hinglish Recording Disclosure Missed by R01 Regex (Milestone 4/5)**
+   - **What happened:** `test_invariant_6_llm_failure_safety` and `test_ollama_judge_success_and_malformed_fallback` failed because the selected compliant call opened with `"Namaste, main Yubi ki automated AI assistant hoon aur yeh call quality ke liye record ho rahi hai."` and got flagged as `R01`.
+   - **Diagnosis:** `normalize_text` converted `"ho rahi hai"` to `"is being"`, leaving `"record is being"`, while `RECORDING_DISCLOSURE_RE` only matched `recorded` or `recording` (and matching bare `record` would false-match `"checking the record"`).
+   - **Fix:** Extended `RECORDING_DISCLOSURE_RE` with `record\\s+(?:is\\s+being|ho\\s+rahi|ki\\s+ja)` so Hinglish passive recording disclosures match without matching noun uses like `"the record"`.
