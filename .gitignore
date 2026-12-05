@@ -10,6 +10,7 @@ build/
 .mypy_cache/
 .ruff_cache/
 .coverage
+.hypothesis/
 htmlcov/
 
 # Runtime / DB / generated large datasets
