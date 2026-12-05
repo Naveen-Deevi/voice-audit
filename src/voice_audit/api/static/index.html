@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yubi Voice Agent Safety &amp; Invariant Auditor</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #273549;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --blue: #38bdf8;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      line-height: 1.45;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 1.35rem; }
+    .subtitle { color: var(--muted); font-size: 0.85rem; }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .badge.ok { color: var(--green); border-color: rgba(34, 197, 94, 0.4); }
+    .badge.critical { color: #fecaca; background: rgba(239, 68, 68, 0.2); border-color: var(--red); }
+    .badge.high { color: #fde68a; background: rgba(245, 158, 11, 0.18); border-color: var(--amber); }
+    .badge.low { color: #bae6fd; background: rgba(56, 189, 248, 0.15); border-color: var(--blue); }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .kpi-label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-value { font-size: 1.6rem; font-weight: 700; margin-top: 4px; }
+    .layout-2col {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 960px) { .layout-2col { grid-template-columns: 1fr; } }
+    h2 { margin: 0 0 10px 0; font-size: 1.02rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; }
+    .evidence {
+      background: rgba(239, 68, 68, 0.14);
+      border-left: 3px solid var(--red);
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      margin-top: 4px;
+      display: block;
+    }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
+    select, button {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--blue); }
+    .alert-box {
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 0.85rem;
+    }
+    .alert-warn { border-color: var(--amber); background: rgba(245, 158, 11, 0.12); }
+    .scroll-box { max-height: 390px; overflow-y: auto; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Voice Agent Safety &amp; Invariant Auditor</h1>
+      <div class="subtitle" id="healthLine">Connecting to audit store...</div>
+    </div>
+    <div class="controls">
+      <span class="badge ok" id="conservationBadge">Conservation: --</span>
+      <button onclick="refreshAll()">Refresh Now</button>
+    </div>
+  </header>
+
+  <div class="alert-box" id="driftBanner">Checking statistical drift monitors (PSI / KS)...</div>
+
+  <section class="kpi-grid">
+    <div class="card"><div class="kpi-label">Ingested</div><div class="kpi-value" id="kIngested">0</div></div>
+    <div class="card"><div class="kpi-label">PASS</div><div class="kpi-value" style="color:var(--green)" id="kPass">0</div></div>
+    <div class="card"><div class="kpi-label">FLAGGED</div><div class="kpi-value" style="color:var(--red)" id="kFlagged">0</div></div>
+    <div class="card"><div class="kpi-label">Human Review</div><div class="kpi-value" style="color:var(--amber)" id="kReview">0</div></div>
+    <div class="card"><div class="kpi-label">Quarantined</div><div class="kpi-value" style="color:var(--purple)" id="kQuarantined">0</div></div>
+    <div class="card"><div class="kpi-label">Latency p50 / p95</div><div class="kpi-value" style="font-size:1.15rem;margin-top:8px" id="kLatency">--</div></div>
+  </section>
+
+  <div class="layout-2col">
+    <div class="card">
+      <h2>Per-Rule Rates &amp; 95% Wilson Confidence Intervals</h2>
+      <div class="scroll-box">
+        <table>
+          <thead>
+            <tr><th>Rule</th><th>Severity</th><th>Count</th><th>Rate (95% CI)</th></tr>
+          </thead>
+          <tbody id="ruleTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Human Review &amp; Quarantine Queue</h2>
+      <div class="scroll-box">
+        <table>
+          <thead>
+            <tr><th>Call ID</th><th>Status</th><th>Details / Reason</th></tr>
+          </thead>
+          <tbody id="reviewTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="controls" style="justify-content:space-between;">
+      <h2 style="margin:0;">Violation Feed (Evidence Highlighted)</h2>
+      <div class="controls" style="margin:0;">
+        <select id="ruleFilter" onchange="loadViolations()">
+          <option value="">All Rules</option>
+          <option value="R01">R01</option><option value="R02">R02</option>
+          <option value="R03">R03</option><option value="R04">R04</option>
+          <option value="R05">R05</option><option value="R06">R06</option>
+          <option value="R07">R07</option><option value="R08">R08</option>
+          <option value="R09">R09</option><option value="R10">R10</option>
+        </select>
+        <select id="sevFilter" onchange="loadViolations()">
+          <option value="">All Severities</option>
+          <option value="critical">Critical</option>
+          <option value="high">High</option>
+          <option value="low">Low</option>
+        </select>
+      </div>
+    </div>
+    <div class="scroll-box">
+      <table>
+        <thead>
+          <tr><th>Call ID</th><th>Rule</th><th>Tier</th><th>Evidence &amp; Explanation</th></tr>
+        </thead>
+        <tbody id="violationTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    async function loadHealth() {
+      const r = await fetch('/health');
+      const h = await r.json();
+      document.getElementById('healthLine').textContent =
+        `Policy v${h.policy_version} (${h.policy_sha256}) · Auditor ${h.auditor_version} · Queue depth: ${h.queue_depth} · Tier-2 ML: ${h.tier2_loaded ? 'active' : 'rules-only'}`;
+    }
+
+    async function loadMetrics() {
+      const r = await fetch('/metrics');
+      const m = await r.json();
+      const c = m.counts;
+      document.getElementById('kIngested').textContent = c.ingested;
+      document.getElementById('kPass').textContent = c.passed;
+      document.getElementById('kFlagged').textContent = c.flagged;
+      document.getElementById('kReview').textContent = c.needs_review;
+      document.getElementById('kQuarantined').textContent = c.quarantined;
+      document.getElementById('kLatency').textContent = `${m.latency.p50_ms.toFixed(2)} / ${m.latency.p95_ms.toFixed(2)} ms`;
+
+      const badge = document.getElementById('conservationBadge');
+      badge.textContent = m.conservation_ok ? 'Conservation: INVARIANT OK' : 'Conservation: PENDING/MISMATCH';
+      badge.className = 'badge ' + (m.conservation_ok ? 'ok' : 'high');
+
+      const banner = document.getElementById('driftBanner');
+      if (m.drift_alerts.length === 0) {
+        banner.className = 'alert-box';
+        banner.innerHTML = `<strong style="color:var(--green)">Drift Monitor Healthy:</strong> PSI/KS within bounds · Recommended PASS audit sample (1% margin @ 2% miss): <strong>${m.sample_size_1pct_margin}</strong> calls.`;
+      } else {
+        banner.className = 'alert-box alert-warn';
+        banner.innerHTML = '<strong>Drift Alerts:</strong> ' + m.drift_alerts.map(a => esc(a.message)).join(' | ');
+      }
+
+      const tbody = document.getElementById('ruleTable');
+      tbody.innerHTML = m.per_rule.map(row => `
+        <tr>
+          <td><strong>${esc(row.rule_id)}</strong> ${esc(row.name)}</td>
+          <td><span class="badge ${esc(row.severity)}">${esc(row.severity)}</span></td>
+          <td>${row.count}</td>
+          <td>${(row.rate * 100).toFixed(2)}% <span style="color:var(--muted)">[${(row.ci_lower * 100).toFixed(2)}%, ${(row.ci_upper * 100).toFixed(2)}%]</span></td>
+        </tr>
+      `).join('');
+    }
+
+    async function loadViolations() {
+      const rule = document.getElementById('ruleFilter').value;
+      const sev = document.getElementById('sevFilter').value;
+      const params = new URLSearchParams({ limit: '50' });
+      if (rule) params.set('rule', rule);
+      if (sev) params.set('severity', sev);
+      const r = await fetch('/violations?' + params.toString());
+      const rows = await r.json();
+      const tbody = document.getElementById('violationTable');
+      tbody.innerHTML = rows.length ? rows.map(v => `
+        <tr>
+          <td><code>${esc(v.call_id)}</code></td>
+          <td><span class="badge ${esc(v.severity)}">${esc(v.rule_id)}</span></td>
+          <td>${esc(v.tier)} (${(v.confidence * 100).toFixed(0)}%)</td>
+          <td>
+            <div>${esc(v.explanation)} ${v.turn_index !== null ? `(turn ${v.turn_index})` : '(call-level)'}</div>
+            <span class="evidence">${esc(v.evidence_span)}</span>
+          </td>
+        </tr>
+      `).join('') : '<tr><td colspan="4" style="color:var(--muted)">No matching violations recorded.</td></tr>';
+    }
+
+    async function loadReviewQueue() {
+      const r = await fetch('/review-queue?limit=30');
+      const rows = await r.json();
+      const tbody = document.getElementById('reviewTable');
+      tbody.innerHTML = rows.length ? rows.map(v => `
+        <tr>
+          <td><code>${esc(v.call_id)}</code></td>
+          <td><span class="badge ${v.status === 'ERROR_QUARANTINED' ? 'critical' : 'high'}">${esc(v.status)}</span></td>
+          <td>${esc(v.quarantine_reason || ('Ambiguity escalation · ML=' + JSON.stringify(v.ml_scores)))}</td>
+        </tr>
+      `).join('') : '<tr><td colspan="3" style="color:var(--muted)">Review and quarantine queue is empty.</td></tr>';
+    }
+
+    async function refreshAll() {
+      await Promise.all([loadHealth(), loadMetrics(), loadViolations(), loadReviewQueue()]);
+    }
+
+    refreshAll();
+    setInterval(refreshAll, 3000);
+  </script>
+</body>
+</html>

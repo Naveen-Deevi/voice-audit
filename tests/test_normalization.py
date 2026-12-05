@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from voice_audit.datagen.adversarial import build_adversarial_dataset, build_malformed_inputs
-from voice_audit.datagen.generator import generate_dataset
+from voice_audit.datagen.generator import generate_dataset, load_jsonl, save_jsonl
+from voice_audit.domain.models import PolicyConfig
+from voice_audit.ingest.queue import InMemoryWorkQueue
 from voice_audit.normalize.checksums import (
     is_valid_luhn,
     is_valid_pan,
@@ -12,6 +16,8 @@ from voice_audit.normalize.checksums import (
     make_verhoeff_valid,
 )
 from voice_audit.normalize.text import extract_digit_sequences, normalize_text
+from voice_audit.pipeline.auditor import CallAuditor
+from voice_audit.pipeline.worker import WorkerPool
 
 
 def test_luhn_and_verhoeff_roundtrip_and_tamper() -> None:
@@ -74,3 +80,20 @@ def test_datagen_splits_are_disjoint_and_deterministic() -> None:
     assert {c.transcript.call_id for c in dev1}.isdisjoint({c.transcript.call_id for c in held})
     assert len(build_adversarial_dataset()) >= 8
     assert len(build_malformed_inputs()) >= 6
+
+
+def test_jsonl_roundtrip_and_in_memory_queue(tmp_path: Path, default_policy: PolicyConfig) -> None:
+    calls = generate_dataset(10, seed=101, bank="A", prefix="mem")
+    path = tmp_path / "calls.jsonl"
+    save_jsonl(calls, path)
+    loaded = load_jsonl(path)
+    assert loaded == calls
+
+    mem_q = InMemoryWorkQueue(max_queue_depth=100)
+    accepted, skipped = mem_q.enqueue_batch(
+        [(c.transcript.call_id, c.transcript.model_dump_json()) for c in loaded]
+    )
+    assert accepted == 10
+    assert skipped == 0
+    WorkerPool(mem_q, CallAuditor(default_policy), num_workers=2).drain()
+    assert mem_q.active_depth() == 0
