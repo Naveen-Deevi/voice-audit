@@ -3,7 +3,7 @@
 - **Candidate Name:** Deevi Venkata Sai Naveen
 - **Institution & Roll:** VIT-AP University, `23BCE7982`
 - **GitHub Repo:** https://github.com/Naveen-Deevi/voice-audit
-- **Target Commit Hash:** `ef077480f54a52e6298009d988ae27f5f8856a99` (final code commit; docs-only commit follows)
+- **Target Commit Hash:** `76ecbefd709684cb79c761c699c5c7a1463227a6` (final code commit; docs-only commit follows)
 
 ---
 

@@ -2,7 +2,7 @@ Submission Header: Problem 4 – AI Voice Agent Safety & Invariant Verification
 Candidate Name: Deevi Venkata Sai Naveen
 Institution & Roll Identifier: VIT-AP University, 23BCE7982
 GitHub Repository Link: https://github.com/Naveen-Deevi/voice-audit
-Target Commit Hash: <<fill after final code commit>>
+Target Commit Hash: 76ecbefd709684cb79c761c699c5c7a1463227a6 (final code commit; docs-only commit follows)
 
 ## 1. Problem Definition
 Autonomous AI voice agents across collections, KYC, loan reminders, and support (~100k calls/day; ~1.2/sec avg, ~12/sec 10x peak) risk compliance and borrower harms (omitted disclosures, pre-verification leaks, PII/OTP exposure, ignored opt-outs, misrepresentation, harassment, off-hours calls). With modest throughput, the hard challenge is **provable auditing reliability**: zero silent drops, exactly-once verdicts across crashes, deterministic replay, and statistical miss-rate/drift bounds. Rules R01–R10 draw on TRAI DND and RBI fair-practices themes (verify exact text before citing).
