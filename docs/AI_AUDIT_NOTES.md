@@ -24,7 +24,12 @@ This log records real mistakes, failing tests, bugs, and corrections encountered
    - **Diagnosis:** `WorkerPool._process_one_batch` claimed 64 items in one transaction and vectorized Tier-2 ML across the batch, but then called `queue.ack(verdict)` 64 separate times in a loop—issuing 100,000 individual `BEGIN IMMEDIATE ... COMMIT` WAL transactions instead of batching the commit.
    - **Fix:** Added `ack_batch` to `WorkQueue` and `complete_work_batch` to `SQLiteStore` so all verdicts and work-item updates for a claimed batch commit atomically in a single WAL transaction.
 
-5. **Independent 38-Scenario Evaluation Uncovered R02 Verification-Denial & Phrasing Gaps (Post-Build Review)**
-   - **What happened:** Running the unmodified auditor on 40 independently worded rule cases (`data/independent/independent_calls.jsonl`) yielded `exact=35/40`, `Micro P=1.000`, `Micro R=0.769`, `F1=0.870` (`TP=20, FP=0, FN=6`), exposing that `1.000` on synthetic Bank B was optimistic.
+5. **Independent 43-Line Evaluation Uncovered R02 Verification-Denial & Phrasing Gaps (Post-Build Review)**
+   - **What happened:** Running the unmodified auditor on the 40 rule cases (plus 3 structural records, 43 lines total) in `data/independent/independent_calls.jsonl` yielded `exact=35/40`, `Micro P=1.000`, `Micro R=0.769`, `F1=0.870` (`TP=20, FP=0, FN=6`), exposing that `1.000` on synthetic Bank B was optimistic.
    - **Diagnosis:** (a) `ind-09` (`"No, that's not my date of birth."`) falsely matched `CUSTOMER_VERIFIED_RE` (`date of birth`) and transitioned `verified=True` despite explicit denial; (b) `ind-21`/`ind-36` used `"arrested"` instead of `"arrest warrant"`; (c) `ind-26` used `"visit your colleagues"` instead of `"at your workplace"`; (d) `ind-30` used `"This is his wife, he is not home"` + `"owes 18,000"`.
-   - **Fix:** Added `CUSTOMER_VERIFICATION_DENIED_RE` guard to `R02` so denied verification never marks a borrower verified, and documented both the unmodified baseline (`R=0.769`) and post-fix independent score in `docs/BENCHMARKS.md` and `SUBMISSION.md`.
+   - **Fix:** Added `CUSTOMER_VERIFICATION_DENIED_RE` guard to `R02` so denied verification never marks a borrower verified. Re-running on the same set (no longer held-out) gave `exact=36/40`, `Micro R=0.808`, `F1=0.894`, with `ind-21`, `ind-26`, `ind-30`, and `ind-36` documented as known limitations.
+
+6. **GitHub Actions CI `ubuntu-latest` Runner Lacked Python 3.11.11**
+   - **What happened:** The `test-and-lint` CI workflow failed in `actions/setup-python` because `ubuntu-latest` now resolves to Ubuntu 26.04, which does not have prebuilt Python `3.11.11`.
+   - **Diagnosis:** Assumed `ubuntu-latest` would remain Ubuntu 24.04 with Python 3.11 toolcache support.
+   - **Fix:** Pinned `runs-on: ubuntu-24.04` in both `test-and-lint` and `docker-build` jobs in `.github/workflows/ci.yml`.

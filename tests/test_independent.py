@@ -1,4 +1,4 @@
-"""Tests running the independently authored 38-scenario (44-record) evaluation set."""
+"""Tests running the independently authored 43-line (40 rule + 3 structural) evaluation set."""
 
 from __future__ import annotations
 

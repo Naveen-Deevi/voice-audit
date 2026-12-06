@@ -1,4 +1,4 @@
-"""Evaluate the unmodified auditor on the independently authored 38-case benchmark."""
+"""Evaluate the auditor on the independently authored 43-line (40 rule + 3 structural) set."""
 
 from __future__ import annotations
 
