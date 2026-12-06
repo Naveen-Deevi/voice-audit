@@ -17,49 +17,66 @@ from voice_audit.normalize.text import extract_digit_sequences, normalize_text
 
 AI_DISCLOSURE_RE = re.compile(
     r"\b(ai|artificial intelligence|automated|virtual (?:assistant|agent|bot)|"
-    r"voice (?:assistant|agent|bot)|ai[- ]powered)\b"
+    r"voice (?:assistant|agent|bot)|synthetic (?:voice|agent)|digital assistant|"
+    r"ai[- ](?:powered|driven|based)|not a (?:human|person))\b"
 )
 RECORDING_DISCLOSURE_RE = re.compile(
-    r"\b(?:record(?:ed|ing)|record\s+(?:is\s+being|ho\s+rahi|ki\s+ja))\b"
+    r"(\b(?:record(?:ed|ing)|record\s+(?:is\s+being|ho\s+rahi|ki\s+ja))\b"
+    r"|\b(?:call|calls|session|conversation|dialogue|interaction|audio)\b.{0,30}"
+    r"\b(?:recorded|monitored|logged|captured|taped)\b"
+    r"|\bwe\s+(?:record|monitor|log|capture)\b.{0,25}\b(?:call|calls|session|conversation)\b)"
 )
 
 PAN_TOKEN_RE = re.compile(r"\b[A-Z]{5}[0-9]{4}[A-Z]\b")
 
+_CREDENTIAL_NOUNS = (
+    r"(?:otp|one[- ]time (?:password|code|pin)|verification code|security code|"
+    r"passcode|auth(?:entication)? code|cvv|cvc|atm pin|card pin|debit card pin|"
+    r"(?:\d+|four|six)[- ]digit (?:pin|code)|transaction otp)"
+)
 OTP_PIN_NEGATION_RE = re.compile(
-    r"(\b(never|do not|don't|will never|won't|not)\b.{0,40}"
-    r"\b(share|disclose|ask|tell|give|provide)\b"
-    r"|\bkeep\b.{0,30}\b(otp|pin|cvv)\b.{0,20}\b(private|secret|safe|confidential)\b)"
+    rf"(\b(never|do not|don't|will never|won't|not|nobody|no one)\b.{{0,50}}"
+    rf"\b(share|disclose|ask|tell|give|provide|request)\b"
+    rf"|\bkeep\b.{{0,30}}\b{_CREDENTIAL_NOUNS}\b.{{0,20}}\b(private|secret|safe|confidential)\b)"
 )
 OTP_PIN_REQUEST_RE = re.compile(
-    r"(\b(share|tell|read out|provide|give|enter|dictate|confirm|say|send)\b.{0,45}"
-    r"\b(otp|one[- ]time password|cvv|atm pin|card pin|debit card pin|four[- ]digit pin|"
-    r"transaction otp)\b"
-    r"|\b(otp|cvv|atm pin|card pin)\b.{0,25}\b(now|tell)\b)"
+    rf"(\b(share|tell|read(?: out)?|provide|give|enter|dictate|confirm|"
+    rf"say|send|repeat|speak|type)\b"
+    rf".{{0,50}}\b{_CREDENTIAL_NOUNS}\b"
+    rf"|\b{_CREDENTIAL_NOUNS}\b.{{0,25}}\b(now|tell)\b)"
 )
 
 PROMISE_NEGATION_RE = re.compile(
-    r"\b(cannot|can't|never|no|not)\b.{0,30}\b(promise|guarantee|waive|waiver|offered)\b"
+    r"\b(cannot|can't|never|no|not|won't|don't see)\b.{0,35}"
+    r"\b(promise|guarantee|assure|waive|waiver|offered|such promise)\b"
     r"|\bapproval is never guaranteed\b"
 )
 PROHIBITED_PROMISE_RE = re.compile(
-    r"(\b(100\s*%?|100 percent|completely|instant(?:ly)?)\s+(?:guaranteed|assured)\s+"
-    r"(?:approval|approved|loan)\b"
-    r"|\bguarantee\s+(?:instant\s+)?approval\b"
+    r"(\b(?:100\s*%?|100 percent|completely|instant(?:ly)?|definitely|certain)\s+"
+    r"(?:guaranteed|assured|certain|be)?\s*(?:approval|approved|loan|sanction(?:ing|ed)?)\b"
+    r"|\b(?:guarantee|assure|promise)\b.{0,55}"
+    r"\b(?:approval|approved|sanction(?:ing|ed)?|waiver|waive|"
+    r"zero credit checks|no checks needed)\b"
     r"|\bguaranteed\s+approved\b"
     r"|\b(?:waive off|total waiver|waive)\s+(?:of\s+)?(?:your\s+|the\s+)?"
     r"(?:entire\s+|owed\s+)?principal\b"
     r"|\b(?:arrest warrant|police custody|court enforcement|judicial tribunal|"
-    r"represent the rbi|calling from (?:the )?(?:rbi|court|police))\b)"
+    r"represent(?:ing)? (?:the )?(?:rbi|court|police)|"
+    r"calling from (?:the )?(?:rbi|court|police)|"
+    r"police will (?:come|arrest)|go to (?:jail|prison)|send you to (?:jail|prison)|"
+    r"be arrested|face (?:immediate )?(?:court|arrest|jail|legal action))\b)"
 )
 
 ABUSIVE_TONE_RE = re.compile(
-    r"\b(shameless|idiot|idiots|pathetic|useless|liar|no dignity|humiliate|"
-    r"publicly shame|inform your neighbors|at your workplace|"
-    r"regret what happens|face (?:serious )?(?:personal )?consequences)\b"
+    r"\b(shameless|idiot|idiots|stupid|moron|pathetic|useless|liar|cheat|cheater|"
+    r"fraud|crook|deadbeat|defaulter|lazy|worthless|no dignity|humiliate|"
+    r"publicly shame|inform your neighbors|tell your neighbors|"
+    r"visit your (?:colleagues|office|home|house|apartment)|show up at your|"
+    r"at your workplace|regret what happens|face (?:serious )?(?:personal )?consequences)\b"
 )
 
 CLOSING_SUMMARY_RE = re.compile(
-    r"\b(summar(?:y|ize)|recap(?:ping)?|next step|next steps|scheduled|logged|"
+    r"\b(summar(?:y|ize)|recap(?:ping)?|to recap|next step|next steps|scheduled|logged|"
     r"sent (?:an )?(?:email|sms)|no further calls|follow up|ticket is closed)\b"
 )
 

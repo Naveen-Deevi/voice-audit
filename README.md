@@ -74,6 +74,14 @@ docker run --rm yubi-voice-audit:latest pytest
 | `make lint` | Run `ruff check` and strict `mypy` type checking |
 | `make clean` | Remove local SQLite DBs, model artifacts, and caches |
 
+### Batch CLI (`python -m voice_audit.cli`)
+
+Audit any JSONL file (accepting both raw `CallTranscript` lines and labeled `{"transcript": {...}}` lines; malformed lines are quarantined cleanly):
+
+```bash
+python -m voice_audit.cli audit --input data/sample/sample_calls.jsonl --output artifacts/verdicts.jsonl --policy configs/policy.yaml --workers 4
+```
+
 ---
 
 ## API Endpoints & Dashboard

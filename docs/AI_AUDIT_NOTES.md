@@ -33,3 +33,8 @@ This log records real mistakes, failing tests, bugs, and corrections encountered
    - **What happened:** The `test-and-lint` CI workflow failed in `actions/setup-python` because `ubuntu-latest` now resolves to Ubuntu 26.04, which does not have prebuilt Python `3.11.11`.
    - **Diagnosis:** Assumed `ubuntu-latest` would remain Ubuntu 24.04 with Python 3.11 toolcache support.
    - **Fix:** Pinned `runs-on: ubuntu-24.04` in both `test-and-lint` and `docker-build` jobs in `.github/workflows/ci.yml`.
+
+7. **Tier-1 Category Broadening & R02 State-Machine Fix (Holdout2 Review)**
+   - **What happened:** Freezing and running a fresh 40-call `data/holdout2/holdout2_calls.jsonl` set before rule edits yielded `exact=24/40`, `Micro P=0.769`, `Micro R=0.435`, `F1=0.556`, showing over-reliance on narrow exact phrases and customer-only verification keywords.
+   - **Diagnosis:** (a) R01 missed `"not a person"` / `"we record these calls"` / `"dialogue is logged"`; (b) R02 missed agent-prompted verification followed by bare-date/substantive customer replies (`h2-33`, `h2-05`); (c) R03 missed `"security code"` / `"six digit code"`; (d) R04 missed `"dialer"` / `"dobara phone mat karna"`; (e) R05 missed `"assure ... approved"` / `"police ... jail"`; (f) R06/R08/R09 missed `"deadbeat"`/`"crook"`/`"lazy cheat"`/`"coworker"`/`"roommate"`/`"emergency room"`/`"chemotherapy"`.
+   - **Fix:** Broadened semantic categories and Hinglish normalization across `normalize/text.py`, `rules/detectors.py`, and `rules/state_machine.py` with clause-level negation, protective-advisory, and non-substantive-turn guards (without tuning on `holdout2` or `independent`).

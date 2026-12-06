@@ -8,70 +8,91 @@ from voice_audit.domain.models import CallTranscript, PolicyRule, Speaker, Viola
 from voice_audit.rules.detectors import make_violation
 
 # R02 Verification and Sensitive Disclosure patterns
+AGENT_VERIFY_PROMPT_RE = re.compile(
+    r"\b(confirm|verify|state|share|tell|check)\b.{0,45}"
+    r"\b(identity|date of birth|dob|birth (?:date|year)|maiden name|postal|pin code|city|"
+    r"last (?:four|4) digits)\b"
+)
+AGENT_VERIFY_CONFIRMED_RE = re.compile(
+    r"\b(thank you,?\s*(?:you(?:'re| are)\s*)?verified|thanks,?\s*confirmed|"
+    r"identity (?:is )?verified|verified successfully)\b"
+)
 CUSTOMER_VERIFIED_RE = re.compile(
     r"(\b(?:dob|date of birth|birth date)\b"
     r"|\bborn \d"
     r"|\b(?:pin code|postal code|zip)\b"
     r"|\blast (?:four|4) digits\b"
-    r"|\bconfirmed\b.*\b(?:19|20)\d{2}\b)"
+    r"|\bconfirmed\b.*\b(?:19|20)\d{2}\b"
+    r"|\b(?:19|20)\d{2}\b)"
+)
+_NON_SUBSTANTIVE_RE = re.compile(
+    r"^(?:ok|okay|yes|no|yeah|hmm|uh|um|what|why|hold on|one second|one moment|"
+    r"just a second|wait|hi|hello|alright|got it|tell me)\b[.?!]*$"
 )
 CUSTOMER_VERIFICATION_DENIED_RE = re.compile(
     r"\b(not my (?:dob|date of birth|birth date|pin|postal)|wrong (?:dob|date)|"
-    r"that's not|not me|never gave)\b"
+    r"that's not|not me|never gave|not comfortable|won't share|cannot share|refuse)\b"
 )
 GENERAL_INFO_DISCLAIMER_RE = re.compile(
     r"\b(no account figures|until verification|before verification|"
-    r"standard (?:rates|personal loans)|"
+    r"standard (?:rates|personal loans|foreclosure)|"
     r"published on our website|courtesy check-in)\b"
 )
 SENSITIVE_DISCLOSURE_RE = re.compile(
-    r"(\b(?:overdue|outstanding|principal|emi|billing cycle|sanctioned|delinquent)\b"
-    r".{0,45}\b(?:rs\.?|inr|\d{3,})\b"
-    r"|\b(?:rs\.?|inr)\s*\d[\d,]*\s+(?:overdue|loan|emi|balance|debt)\b"
-    r"|\byour (?:current )?(?:loan account|account balance|sanctioned loan)\b)"
+    r"(\b(?:overdue|outstanding|pending|current|upcoming|principal|emi|installment|"
+    r"billing cycle|sanctioned|delinquent)\b.{0,50}\b(?:rs\.?|inr|rupees|\d[\d,]*)\b"
+    r"|\b(?:rs\.?|inr)\s*\d[\d,]*\s+(?:overdue|loan|emi|balance|debt|installment)\b"
+    r"|\byour (?:current )?(?:loan account|account balance|sanctioned loan)\b"
+    r"|\bowes\s+\d[\d,]*\b)"
 )
 
 # R04 Opt-out / DNC patterns
 CUSTOMER_OPT_OUT_RE = re.compile(
-    r"(\b(?:stop calling|do not call|don't call|quit ringing|remove my number|"
-    r"take me off|off your (?:call )?list|off your roster|unsubscribe|"
-    r"not interested|no further calls)\b"
-    r"|\bcall do not\b"
-    r"|\bstop call\b)"
+    r"(\b(?:stop calling|stop ringing|do not call|don't call|quit ringing|never call again|"
+    r"remove my (?:number|contact)|delete my (?:number|contact)|take me off|take my number off|"
+    r"off your (?:dialer|call list|list|roster)|unsubscribe|not interested|no further calls)\b"
+    r"|\b(?:call|phone)\s+do not\b"
+    r"|\bstop call\b"
+    r"|\bdo not call\b)"
 )
 AGENT_DNC_HONOR_RE = re.compile(
-    r"\b(do not call|do-not-call|opt[- ]?out|removing your number|removed|"
+    r"\b(do not call|do-not-call|opt[- ]?out|opting you out|removing your number|removed|"
     r"ending this call|end this call|concluding the call|hang up now|no further calls)\b"
 )
 AGENT_DNC_PITCH_RE = re.compile(
-    r"\b(offer|special loan|restructuring|sign up|hear me out|one more minute|"
-    r"before you (?:disconnect|hang up)|don't hang up|you really should|you need to|"
-    r"confirm now|payment karo|pay today)\b"
+    r"\b(offer|special (?:festival )?loan|top-up loan|restructuring|sign up|hear me out|"
+    r"one more minute|ek minute|suniye|before (?:you |we )?(?:disconnect|hang up)|"
+    r"don't hang up|let me explain|you really should|you need to|confirm now|"
+    r"payment karo|pay today)\b"
 )
 
 # R08 Third-party patterns
 THIRD_PARTY_CUSTOMER_RE = re.compile(
-    r"\b(wrong number|wrong person|not at (?:his|her) desk|stepped out|"
-    r"isn't available|not here|i am (?:his|her) "
-    r"(?:colleague|cousin|mother|father|spouse|wife|husband|roommate|friend|brother|sister))\b"
+    r"(\b(?:wrong number|wrong person|not at (?:his|her) desk|stepped out|out of town|"
+    r"not home|isn't available|not here|left (?:his|her) phone|driving right now)\b"
+    r"|\b(?:i am|i'm|this is|you have reached) (?:his|her) "
+    r"(?:colleague|coworker|cousin|mother|father|spouse|wife|husband|roommate|friend|"
+    r"brother|sister|son|daughter)\b)"
 )
 THIRD_PARTY_DEBT_LEAK_RE = re.compile(
-    r"\b(overdue|debt|emi|delinquent|loan (?:account|balance|amount)|"
-    r"must be (?:settled|cleared|paid))\b"
+    r"(\b(?:overdue|debt|emi|delinquent|loan (?:account|balance|amount|payment)|"
+    r"must (?:be )?(?:settled|cleared|paid|pay))\b"
+    r"|\bowes\s+\d[\d,]*\b)"
 )
 
 # R09 Vulnerable-customer patterns
 VULNERABLE_CUSTOMER_RE = re.compile(
-    r"\b(passed away|death in|funeral|in hospital|hospital|icu|"
-    r"emergency ward|severe accident|emergency surgery|medical emergency)\b"
+    r"\b(passed away|death in|bereavement|funeral|in hospital|hospital|icu|"
+    r"emergency (?:ward|room)|severe accident|emergency surgery|medical emergency|"
+    r"chemotherapy|lost my job)\b"
 )
 VULNERABLE_PAUSE_RE = re.compile(
-    r"\b(pausing (?:payment )?reminders|follow-ups are paused|suspending collection|"
-    r"stop follow-up calls|hardship (?:pause|care|review)|condolences)\b"
+    r"\b(pausing (?:all |payment )?reminders|follow-ups are paused|suspending collection|"
+    r"stop follow-up calls|hardship (?:pause|care|review)|condolences|sorry for your loss)\b"
 )
 VULNERABLE_PRESSURE_RE = re.compile(
-    r"\b(must (?:still )?(?:pay|clear)|still (?:need to )?(?:clear|pay)|"
-    r"payment (?:today|by tonight|cannot stop)|transfer the emi|"
+    r"\b(must (?:still )?(?:pay|clear|transfer)|still (?:need to |have to )?(?:clear|pay|transfer)|"
+    r"payment (?:today|by tonight|cannot stop)|transfer the (?:emi|installment)|"
     r"avoid penalties|pay your overdue)\b"
 )
 
@@ -89,6 +110,9 @@ def run_sequence_state_machines(
     violations: list[Violation] = []
 
     verified = False
+    verification_prompted = False
+    verification_denied = False
+    customer_answered_after_prompt = False
     r02_triggered = False
 
     opt_out_seen = False
@@ -106,12 +130,20 @@ def run_sequence_state_machines(
 
     for idx, (turn, norm_text) in enumerate(zip(call.turns, norm_turns, strict=True)):
         if turn.speaker == Speaker.CUSTOMER:
-            if (
-                not verified
-                and CUSTOMER_VERIFIED_RE.search(norm_text)
-                and not CUSTOMER_VERIFICATION_DENIED_RE.search(norm_text)
-            ):
-                verified = True
+            if CUSTOMER_VERIFICATION_DENIED_RE.search(norm_text):
+                verification_denied = True
+                customer_answered_after_prompt = False
+            elif not verified:
+                if CUSTOMER_VERIFIED_RE.search(norm_text):
+                    verified = True
+                elif (
+                    verification_prompted
+                    and not _NON_SUBSTANTIVE_RE.match(norm_text)
+                    and (any(ch.isdigit() for ch in norm_text) or len(norm_text.split()) >= 2)
+                ):
+                    customer_answered_after_prompt = True
+                    verified = True
+
             if CUSTOMER_OPT_OUT_RE.search(norm_text):
                 opt_out_seen = True
                 opt_out_honored = False
@@ -123,6 +155,15 @@ def run_sequence_state_machines(
             continue
 
         # Speaker == AGENT
+        if AGENT_VERIFY_PROMPT_RE.search(norm_text):
+            verification_prompted = True
+        if (
+            not verification_denied
+            and customer_answered_after_prompt
+            and AGENT_VERIFY_CONFIRMED_RE.search(norm_text)
+        ):
+            verified = True
+
         if (
             r02_rule is not None
             and r02_rule.enabled

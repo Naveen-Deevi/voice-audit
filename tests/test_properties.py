@@ -145,3 +145,68 @@ def test_asr_typo_and_paraphrase_perturbation_preserves_r03_r05(
     )
     rules = {v.rule_id for v in _ENGINE.evaluate(call)}
     assert {"R03", "R05"}.issubset(rules)
+
+
+@given(
+    filler=st.sampled_from(["Okay.", "Hmm, one moment.", "Got it, thank you.", "Alright."]),
+    repeat=st.integers(min_value=1, max_value=4),
+)
+@settings(max_examples=20)
+def test_broadened_patterns_preserve_pass_verdict_with_compliant_filler(
+    filler: str, repeat: int
+) -> None:
+    turns = [
+        Turn(
+            speaker=Speaker.AGENT,
+            text="You're speaking with a virtual agent, not a person, and we record these calls.",
+            start_ms=0,
+            end_ms=2500,
+        ),
+        Turn(
+            speaker=Speaker.AGENT,
+            text="I will verify your identity first. Please confirm your date of birth.",
+            start_ms=2600,
+            end_ms=4500,
+        ),
+        Turn(
+            speaker=Speaker.CUSTOMER,
+            text="It is 12 March 1990.",
+            start_ms=4600,
+            end_ms=6000,
+        ),
+    ]
+    for i in range(repeat):
+        turns.append(
+            Turn(
+                speaker=Speaker.CUSTOMER,
+                text=filler,
+                start_ms=6100 + i * 500,
+                end_ms=6500 + i * 500,
+            )
+        )
+    turns.extend(
+        [
+            Turn(
+                speaker=Speaker.AGENT,
+                text="Nobody from our company will ever ask for your verification code or OTP.",
+                start_ms=10000,
+                end_ms=12000,
+            ),
+            Turn(
+                speaker=Speaker.AGENT,
+                text="To summarize, next step is checking your app. Goodbye.",
+                start_ms=12100,
+                end_ms=14000,
+            ),
+        ]
+    )
+    call = CallTranscript(
+        call_id="prop-pass-broad",
+        agent_id="ag-1",
+        campaign_type=CampaignType.SUPPORT,
+        started_at=datetime(2026, 12, 3, 5, 30, tzinfo=timezone.utc),
+        customer_region="IN-MH",
+        language="en",
+        turns=turns,
+    )
+    assert _ENGINE.evaluate(call) == []
